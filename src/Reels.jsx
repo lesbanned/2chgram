@@ -3,7 +3,7 @@ import { catalog, thread, media, isVideo } from './api';
 import { clean } from './ui';
 
 const CSS = `
-.reels{overscroll-behavior:contain;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.reels{cursor:pointer;overscroll-behavior:contain;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .reels video{position:absolute;left:0;width:100%;height:100%;object-fit:contain;touch-action:pan-y}
 .reels button{touch-action:manipulation}
 .reels .overlay{z-index:1;pointer-events:none}
@@ -45,7 +45,7 @@ async function load(store, board) {
   store.busy = false; store.notify();
 }
 
-function Player({ item, top, active, paused, sound, enabled, onTap, onBlocked }) {
+function Player({ item, top, active, paused, sound, enabled, onBlocked }) {
   const ref = useRef(null);
   const [problem, setProblem] = useState(false);
   const src = enabled ? media(item.file.path) : '';
@@ -88,7 +88,7 @@ function Player({ item, top, active, paused, sound, enabled, onTap, onBlocked })
 
   return <>
     <video ref={ref} style={{ top }} poster={media(item.file.thumbnail)} muted playsInline loop preload="auto"
-      onClick={() => onTap(ref.current)} onError={() => src && setProblem(true)} />
+      onError={() => src && setProblem(true)} />
     {active && problem && <button className="center" style={{ top: `calc(${top} + 50%)` }} onClick={retry}>Не загружается. Повторить</button>}
   </>;
 }
@@ -139,7 +139,10 @@ export default function Reels({ board, hidden, hide, open, wifiOnly }) {
     return () => document.removeEventListener('visibilitychange', f);
   }, []);
 
-  const tap = (v) => {
+  const tap = (e) => {
+    if (e.target.closest('button')) return;
+    const v = box.current.querySelector('video[data-active="1"]');
+    if (!v) return;
     if (v.paused) { v.play().catch(() => {}); setPaused(false); } else { v.pause(); setPaused(true); }
   };
   // звук включаем сразу всем трём плеерам внутри касания, иначе iOS не разрешит
@@ -160,7 +163,7 @@ export default function Reels({ board, hidden, hide, open, wifiOnly }) {
   const enabled = (item) => auto || approved.includes(item.file.path);
   const done = store.queue && !store.queue.length && !store.busy;
 
-  return <div className="reels" ref={box} onScroll={onScroll}>
+  return <div className="reels" ref={box} onScroll={onScroll} onClick={tap}>
     <style>{CSS}</style>
     {list.map((item, i) => <section key={item.num + item.file.path}>
       {Math.abs(i - index) <= 1 && <div className="overlay">
@@ -174,7 +177,7 @@ export default function Reels({ board, hidden, hide, open, wifiOnly }) {
       {store.error ? <button onClick={() => load(store, board)}>{store.error}. Повторить</button> : done ? 'Новых видео больше нет' : 'Ищу видео…'}
     </section>
     {near.map((i) => <Player key={i % 3} item={list[i]} top={`${i * 100}%`} active={i === index} paused={paused}
-      sound={sound} enabled={enabled(list[i])} onTap={tap} onBlocked={() => setSound(false)} />)}
+      sound={sound} enabled={enabled(list[i])} onBlocked={() => setSound(false)} />)}
     {current && !enabled(current) && <button className="center" style={{ top: `${index * 100 + 50}%` }} onClick={() => setApproved([...approved, current.file.path])}>Загрузить видео</button>}
     {current && paused && <div className="center mark" style={{ top: `${index * 100 + 50}%`, textAlign: 'center' }}>▶</div>}
   </div>;
